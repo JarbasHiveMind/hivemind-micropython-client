@@ -1,125 +1,116 @@
-# Getting Started
+# Getting started
+<!-- agent-hint
+covers: access key on the server, the PSK and the device key, a full program with its output
+source: hivemind/client.py; hivemind-core add-client and derive-psk
+generated: no
+verify: for f in psk noise_static_key on_bus_message on_connected send_utterance; do grep -q "$f" docs/getting-started.md && grep -q "$f" hivemind/client.py || exit 1; done
+see: api.md
+-->
 
-This guide takes you from a bare microcontroller (or a desktop) to a HiveMind satellite that exchanges messages with a hub.
+At the end of this page a program sends text to your assistant and prints the answer.
 
-## What this client does
+You need a computer with Python 3.10 or later, and a server that runs
+[hivemind-core](https://github.com/JarbasHiveMind/HiveMind-core).
 
-A HiveMind **satellite** captures input on an edge device and forwards it to a central **hub**. The hub runs the AI reasoning (intent parsing, skills, text-to-speech) and sends responses back. This client implements the satellite side: the encrypted HiveMind handshake and bus/binary messaging, small enough to run on MicroPython.
-
-```
-device (this client)  ⇄  hivemind-core hub  ⇄  OVOS skills
-```
-
-Running this client instead of full OVOS keeps the device footprint tiny: the hub does the heavy lifting over Wi-Fi.
-
-## Prerequisites
-
-### Device
-
-- A microcontroller with networking running **MicroPython 1.20+** (ESP32, Raspberry Pi Pico W, etc.), or **CPython 3.10+** for desktop testing.
-- Roughly 50 KB of storage for the client, crypto, and binary codec.
-
-### Network
-
-- Wi-Fi or wired access to the same LAN as the hub.
-
-### Hub
-
-- A running HiveMind hub ([hivemind-core](https://github.com/JarbasHiveMind/HiveMind-core)) reachable at a known address and port (default `5678`).
-- A client credential (username, access key, password) registered on the hub.
-
-## Step 1: Stand up a hub
-
-On a desktop or home server:
-
-```bash
-pip install hivemind-core
-hivemind-core listen
-```
-
-The hub listens on port `5678` by default.
-
-## Step 2: Register the satellite
-
-```bash
-hivemind-core add-client --name esp32 \
-  --access-key "your-access-key" --password "your-password"
-```
-
-Keep the access key and password. The device uses them to authenticate. List clients with `hivemind-core list-clients`.
-
-## Step 3: Install the client
-
-### MicroPython
-
-```bash
-mpremote mip install github:JarbasHiveMind/hivemind-micropython-client
-```
-
-Verify:
-
-```python
-import hivemind.client
-print("client installed")
-```
-
-### CPython
+## 1. Install
 
 ```bash
 git clone https://github.com/JarbasHiveMind/hivemind-micropython-client
 cd hivemind-micropython-client
-pip install websockets cryptography   # optional accelerators
+uv venv
+uv pip install websockets cryptography
 ```
 
-Run scripts with the `hivemind/` package on `sys.path`.
+On CPython, `websockets` is required. `cryptography` makes the encryption faster and is optional.
 
-## Step 4: Connect and send a message
+`mpremote mip install github:JarbasHiveMind/hivemind-micropython-client` copies the files to a
+device. The import then fails, because the package has no `version.py`
+([issue 26](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/26)).
 
-On CPython this script runs as-is. On MicroPython, bring up Wi-Fi first. See `examples/text_satellite.py`, which guards the `network` import so the same file runs on both platforms.
+## 2. Make an access key
+
+Do this on the server:
+
+```bash
+hivemind-core add-client --name esp32 --allow recognizer_loop:utterance
+```
+
+The command prints an access key and a password. Without `--allow`, the server refuses every bus
+message of the client.
+
+## 3. Make the device keys
+
+The server and the client prove to each other that they know the password. Other clients make a key
+from the password with argon2id. A microcontroller cannot do that, so you make the key on the
+server:
+
+```bash
+hivemind-core derive-psk --password "the password from step 2" \
+  --node-id "$(jq -r .public_key ~/.config/hivemind/hivemind-core/_identity.json)"
+```
+
+The last line is the pre-shared key (PSK): 64 hexadecimal characters. The node ID is the public key
+of the server, not the number that `add-client` prints. The PSK is valid for this server and this
+password only.
+
+The device also needs its own key, which stays the same for each connection:
+
+```bash
+python3 -c "import secrets; print(secrets.token_hex(32))"
+```
+
+hivemind-core remembers the first key of each client and refuses another one. Keep both keys
+secret, as you do with the password.
+
+## 4. Send text
+
+Save this as `ask.py` in the repository folder:
 
 ```python
 import asyncio
 from hivemind.client import HiveMindClient
 
-async def main():
-    client = HiveMindClient(
-        host="192.168.1.100",
-        port=5678,
-        username="esp32",
-        access_key="your-access-key",
-        password="your-password",
-        site_id="my-esp32",
-    )
+client = HiveMindClient(
+    host="server-address",
+    port=5678,
+    username="esp32",
+    access_key="ACCESS_KEY",
+    password="PASSWORD",
+    site_id="kitchen",
+    psk="THE_PSK_FROM_STEP_3",
+    noise_static_key="THE_DEVICE_KEY_FROM_STEP_3",
+)
 
-    def on_bus_message(msg_type, data, context):
-        if msg_type == "speak":
-            print("hub says:", data.get("utterance"))
 
-    async def on_connected():
-        print("connected")
-        await client.send_utterance("what time is it")
+def on_message(name, data, context):
+    if name in ("speak", "ovos.utterance.speak"):
+        print("Answer:", data["utterance"])
 
-    client.on_bus_message = on_bus_message
-    client.on_connected = on_connected
 
-    await client.connect()
+def on_connected():
+    print("Connected")
+    asyncio.create_task(client.send_utterance("what time is it"))
 
-asyncio.run(main())
+
+client.on_bus_message = on_message
+client.on_connected = on_connected
+asyncio.run(client.connect())
 ```
 
-Expected output:
-
-```
-connected
-hub says: It is half past three.
+```bash
+.venv/bin/python ask.py
 ```
 
-## Next steps
+```text
+Connected
+Answer: You said: what time is it
+```
 
-- [API and module reference](index.md)
-- [Examples](examples.md)
-- [Troubleshooting](troubleshooting.md)
-- [Integration testing against a live hub](integration-testing.md)
+This answer comes from a test assistant that repeats the text. Yours answers the question.
+
+The program runs until the connection ends. `on_connected` is a normal function: an `async def`
+function never runs
+([issue 28](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/28)).
 
 ---
-[Home](../README.md) · [Examples →](examples.md)
+[Home](index.md) · [API →](api.md)

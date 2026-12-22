@@ -1,65 +1,61 @@
-# hivemind-micropython-client
+# HiveMind client for MicroPython
+<!-- agent-hint
+covers: entry page of the documentation, page list, protocol features compared with the Python client
+source: hivemind/client.py, hivemind/noise.py, hivemind/binary.py
+generated: no
+verify: for f in $(ls docs/*.md | grep -v index); do grep -q "($(basename $f))" docs/index.md || exit 1; done && grep -q '25519_ChaChaPoly_SHA256' hivemind/noise.py
+see: getting-started.md
+-->
 
-Pure Python HiveMind WebSocket satellite client for MicroPython 1.20+ and CPython 3.10+.
+Talk to a HiveMind server from a small device, with the encryption in pure Python.
 
-## Architecture
-
+```mermaid
+flowchart LR
+    D[Microphone, button, sensor] --> P[Your program]
+    P <--> C[HiveMindClient]
+    C <-->|"WebSocket, Noise encryption"| H[hivemind-core]
+    H <--> O[OpenVoiceOS]
 ```
-HiveMindClient (async) -> crypto backend -> WebSocket transport
+
+```python
+client.on_bus_message = lambda name, data, context: print(name, data)
+await client.connect()
 ```
 
-- `HiveMindClient` (`hivemind/client.py`): async connect/handshake/send/receive loop
-- `crypto.py` (`hivemind/crypto.py`): three-tier crypto backends
-- `binary.py` (`hivemind/binary.py`): bitstring binary protocol codec
+[Getting started](getting-started.md) has the full program.
 
-## Crypto backend selection
+## Pages
 
-| Priority | Backend | Flag | Use case |
-|----------|---------|------|----------|
-| 1 | `_hivemind_crypto` C module | `_HAVE_C_MODULE` | Frozen C extension wrapping mbedTLS. Production on ESP32. |
-| 2 | `cryptography` (Python) | `_HAVE_CRYPTOGRAPHY` | CPython with pip-installed cryptography package. Testing. |
-| 3 | Pure Python | neither flag set | Fallback. `AesGcm`, `ChaCha20Poly1305` classes. Slow on MicroPython. |
+| Page | Content |
+| :--- | :--- |
+| [Getting started](getting-started.md) | Make the keys, connect, send text and get an answer |
+| [API](api.md) | Options, methods, callbacks and states |
+| [Examples](examples.md) | Messages, audio, and the two example programs |
+| [Troubleshooting](troubleshooting.md) | Errors, causes and known defects |
+| [Testing](integration-testing.md) | The tests, and a check with a real server |
 
-## Public API: `HiveMindClient` (`client.py`)
+## Where it runs
 
-| Method | Description |
-|--------|-------------|
-| `__init__` | Configure host, port, credentials, cipher preference |
-| `connect` | Open WebSocket, start handshake, enter receive loop |
-| `disconnect` | Close WebSocket, reset state |
-| `send_utterance` | Send `recognizer_loop:utterance` bus message |
-| `send_bus_message` | Send arbitrary bus message |
-| `send_binary` | Send binary frame (audio, etc.) |
+| Python | State |
+| :--- | :--- |
+| CPython 3.10 to 3.12 | Tested in CI |
+| MicroPython | Does not run on a standard build ([issue 27](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/27)) |
 
-### Callbacks
+## Protocol support
 
-- `on_bus_message: Callable[[str, dict, dict], None]`: bus message received
-- `on_binary: Callable[[int, bytes], None]`: binary data received
-- `on_state_change: Callable[[int], None]`: FSM state transition
-- `on_connected: Callable[[], None]`: handshake complete
+The [Python client](https://github.com/JarbasHiveMind/hivemind-websocket-client) has the full
+protocol. This client is behind it:
 
-## Crypto functions: `crypto.py`
-
-| Function | Description |
-|----------|-------------|
-| `generate_hsub` | Generate hsub token (iv + SHA256) |
-| `extract_iv` | Extract 8-byte IV from hsub hex |
-| `derive_key` | PBKDF2-HMAC-SHA256, 100k iterations |
-| `encrypt_json_hex` | Encrypt to JSON-hex envelope |
-| `decrypt_json_hex` | Decrypt JSON-hex envelope |
-
-## Binary codec: `binary.py`
-
-| Function/Class | Description |
-|----------------|-------------|
-| `encode` | Encode V1 bitstring frame |
-| `decode` | Decode V1 bitstring frame |
-| `BitWriter` | Bit-level write buffer |
-| `BitReader` | Bit-level read buffer |
-
-## Transport: `client.py`
-
-- MicroPython: `uwebsocket` + `uasyncio`
-- CPython: `websockets` + `asyncio`
-
-Detected at import time via the `_MICROPYTHON` flag in `client.py`.
+| Feature | This client | Python client |
+| :--- | :--- | :--- |
+| Protocol version | 3. Version 1 only with `legacy_hub` | 3. Version 1 only on request |
+| Handshake | Noise `XXpsk2`, or `KKpsk0` when the server key is known | The same |
+| Key from the password | No. You make it on a computer | Yes, with argon2id |
+| Encryption | ChaCha20-Poly1305 with SHA-256 | Also AES-256-GCM and BLAKE2s |
+| Bus messages | Yes | Yes |
+| Binary messages | Sent and received, without metadata | Yes, with metadata |
+| Compressed messages | No | Yes |
+| Messages larger than 65518 bytes | No. The session ends ([issue 31](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/31)) | Yes |
+| `wss://` | No | Yes |
+| Escalate, propagate, query | Received only | Yes |
+| Answer to a network map request | Yes | Yes |
