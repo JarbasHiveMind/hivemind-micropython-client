@@ -43,10 +43,13 @@ program from [getting started](getting-started.md) against a hivemind-core and c
 2. The second connection works with the same `noise_static_key`.
 3. The connection works with the stored `server_noise_key`, and fails with another one.
 4. A wrong access key and a wrong PSK are refused.
-5. Binary audio arrives. Plain hivemind-core logs `Ignoring received binary audio input`.
+5. Binary audio arrives. Plain hivemind-core logs `Ignoring received binary audio input` for
+   `BIN_RAW_AUDIO`, and `Ignoring received binary STT input` for `BIN_STT_TRANSCRIBE` and
+   `BIN_STT_HANDLE`.
 
 [hivemind-test-harness](https://github.com/JarbasHiveMind/hivemind-test-harness) runs this client
-on CPython against a real server.
+on CPython against the hivemind-core protocol code, in one process, over a local WebSocket. It does
+not use the WebSocket transport of a real server.
 
 ## What no test covers
 

@@ -7,7 +7,8 @@ verify: for f in $(ls docs/*.md | grep -v index); do grep -q "($(basename $f))" 
 see: getting-started.md
 -->
 
-Connect a Python program to a HiveMind server, with the encryption in pure Python.
+Connect a Python program to a HiveMind server. The encryption of a protocol version 3 session is in
+pure Python.
 
 ```mermaid
 flowchart LR

@@ -9,7 +9,8 @@ see: docs/index.md
 
 A small [HiveMind](https://github.com/JarbasHiveMind/HiveMind-core) client in pure Python. It gives
 a program an encrypted connection to an [OpenVoiceOS](https://openvoiceos.org) assistant or another
-agent behind a HiveMind server. It needs no package for its cryptography.
+agent behind a HiveMind server. A protocol version 3 session needs no package
+for its cryptography.
 
 > **Experimental.** The client works with hivemind-core 5 on CPython. It does not run on a standard
 > MicroPython build, and no test runs it on a device. See

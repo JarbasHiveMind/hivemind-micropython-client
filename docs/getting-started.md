@@ -1,7 +1,7 @@
 # Getting started
 <!-- agent-hint
 covers: the server, the access key, the PSK and the device key, a full program
-source: hivemind/client.py; hivemind-core add-client, allow-msg, derive-psk and listen
+source: hivemind/client.py; hivemind-core add-client, derive-psk and listen
 generated: no
 verify: for f in psk noise_static_key on_bus_message on_connected send_utterance; do grep -q "$f" docs/getting-started.md && grep -q "$f" hivemind/client.py || exit 1; done
 see: api.md

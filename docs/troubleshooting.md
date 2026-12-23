@@ -20,7 +20,7 @@ read the log of hivemind-core too.
 | `coroutine ... was never awaited` | A callback is an `async def` function ([issue 28](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/28)) | Use a normal function that starts a task |
 | `ConnectionRefusedError` | No server at this address and port | Check `host` and `port` |
 | The state goes from 3 to 0 | `psk` or `server_noise_key` is wrong. With a known server key, `noise_static_key` can be the cause too | Make the PSK again for this server. Always pass the same `noise_static_key` |
-| The state goes from 1 to 0 again and again | The access key is wrong | Check `access_key` |
+| The state goes from 1 to 0. A program that stays alive sees the same change at each new attempt | The access key is wrong | Check `access_key` |
 | No answer to a question | The server does not allow the message type, or it has no agent | Run `hivemind-core allow-msg`, and check the agent |
 | The session ends after a message arrives | A callback error, or a split message ([issue 31](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/31)) | Catch errors in the callback. Keep messages small |
 
@@ -34,7 +34,7 @@ read the log of hivemind-core too.
 | `too many failed handshakes` | Too many wrong attempts, for example with a wrong `psk` | Correct the keys, then wait |
 | `acl_disallowed_type` | The server does not allow this message type | Run `hivemind-core allow-msg` |
 | `bad authorization` | The user name and access key give a `+` in Base64 ([issue 32](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/32)) | Use a user name with letters and digits only |
-| `Ignoring received binary audio input` | The server has no audio plugin | Install hivemind-audio-binary-protocol |
+| `Ignoring received binary audio input` or `Ignoring received binary STT input` | The server has no audio plugin | Install hivemind-audio-binary-protocol |
 
 Without `server_noise_key`, the client finds a wrong `psk` before the server does. The log then
 shows no `handshake failure` line for it.
