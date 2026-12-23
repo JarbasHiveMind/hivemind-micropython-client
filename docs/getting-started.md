@@ -12,7 +12,8 @@ At the end of this page a program sends text to your assistant and prints the an
 You need two things:
 
 - A computer with Python 3.10 or later, for the client.
-- A server that runs [hivemind-core](https://github.com/JarbasHiveMind/HiveMind-core) 5.
+- A server that runs [hivemind-core](https://github.com/JarbasHiveMind/HiveMind-core) 5. The server
+  needs Python 3.11 or later.
 
 ## 1. Install the client
 
@@ -26,16 +27,22 @@ uv pip install websockets
 On CPython, `websockets` is required. A version 3 session needs no other package.
 
 `mpremote mip install github:JarbasHiveMind/hivemind-micropython-client` copies the files to a
-device. The import then fails, because the package has no `version.py`
-([issue 26](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/26)).
+device, but not `version.py`
+([issue 26](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/26)). The client
+does not run on a standard MicroPython build: see [On a device](troubleshooting.md#on-a-device).
 
 ## 2. Prepare the server
 
-Do this step on the server. Install hivemind-core as a prerelease:
+Do this step on the server. Make an environment, activate it, and install hivemind-core as a
+prerelease:
 
 ```bash
+uv venv ~/hivemind-server
+. ~/hivemind-server/bin/activate
 uv pip install --prerelease=allow hivemind-core
 ```
+
+Activate this environment in each new terminal of the server.
 
 The server passes each question to an agent, and without an agent you get no answer. The default
 agent is OpenVoiceOS on the same computer.
@@ -64,6 +71,7 @@ from the password with argon2id. A microcontroller cannot do that, so you make t
 computer. In a second terminal on the server, run:
 
 ```bash
+. ~/hivemind-server/bin/activate
 hivemind-core derive-psk --password "the password from step 2" \
   --node-id "$(jq -r .public_key ~/.config/hivemind/hivemind-core/_identity.json)"
 ```

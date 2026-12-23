@@ -16,7 +16,7 @@ read the log of hivemind-core too.
 | :--- | :--- | :--- |
 | `legacy_hub is not set; refusing to fall back` | You passed no `psk`, or the server offers no version 3 handshake that the client has | Pass `psk` |
 | `psk must be exactly 32 bytes` | The PSK has the wrong length | Copy the 64 hexadecimal characters that `derive-psk` prints |
-| `No module named 'hivemind.version'` | The package from `mip` is not complete ([issue 26](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/26)) | Copy the whole `hivemind` folder |
+| An import error that names `hivemind.version` | The package from `mip` has no `version.py` ([issue 26](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/26)) | Copy the whole `hivemind` folder. On a standard MicroPython build the import stops before this file: see [On a device](#on-a-device) |
 | `coroutine ... was never awaited` | A callback is an `async def` function ([issue 28](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/28)) | Use a normal function that starts a task |
 | `ConnectionRefusedError` | No server at this address and port | Check `host` and `port` |
 | The state goes from 3 to 0 | `psk` or `server_noise_key` is wrong | Make the PSK again with the password and the public key of this server |
@@ -29,7 +29,7 @@ read the log of hivemind-core too.
 | Text | Cause | What to do |
 | :--- | :--- | :--- |
 | `invalid api key` | Wrong access key | Check `access_key` |
-| `handshake failure: InvalidTag` | The device passed `server_noise_key`, and `psk`, `server_noise_key` or `noise_static_key` is wrong | Check the three keys |
+| `handshake failure: InvalidTag` | The client has the key of the server, from `server_noise_key` or from the first connection of the same program. Then `psk` or `server_noise_key` is wrong, or `noise_static_key` is wrong or not set | Check the three keys |
 | `contradicts the pinned key` | The device has another key than before | Pass `noise_static_key`, then run `hivemind-core reset-noise-pin` with the Node ID number of the client |
 | `too many failed handshakes` | Too many wrong attempts, for example with a wrong `psk` | Correct the keys, then wait |
 | `acl_disallowed_type` | The server does not allow this message type | Run `hivemind-core allow-msg` |

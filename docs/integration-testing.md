@@ -29,7 +29,7 @@ The tests run on CPython and need no server and no device.
 | `test_binary.py` | The binary message format |
 | `test_integration.py` | A legacy session with a simulated connection |
 
-`test/gen_noise_fixtures.py` writes the fixed values in `noise_fixtures.json`.
+`test/gen_noise_fixtures.py` prints the fixed values. `noise_fixtures.json` holds that output.
 
 CI also compiles each file of `hivemind/` and `examples/` with CPython. That check does not use
 MicroPython.

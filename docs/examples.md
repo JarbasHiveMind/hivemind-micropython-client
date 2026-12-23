@@ -29,6 +29,7 @@ The two audio parts need a server with
 [hivemind-audio-binary-protocol](https://github.com/JarbasHiveMind/hivemind-audio-binary-protocol):
 
 ```bash
+. ~/hivemind-server/bin/activate
 uv pip install --prerelease=allow hivemind-audio-binary-protocol
 ```
 
@@ -59,7 +60,8 @@ async def stream(microphone):
 ## Get speech audio
 
 Ask for the sound of a sentence with `speak:synth`. The server sends back the audio file that its
-speech plugin makes. This program saves it as a WAV file:
+speech plugin makes, in the format of that plugin. This program saves it. The name `answer.wav` is
+correct when the plugin makes WAV audio:
 
 ```python
 from hivemind.binary import BIN_TTS_AUDIO
@@ -84,6 +86,10 @@ The server splits a message larger than 65000 bytes into several frames. This cl
 them, and the session ends
 ([issue 31](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/31)). At 16 kHz,
 16-bit mono, that is about two seconds of sound.
+
+The server compresses the metadata of the audio message when that makes the message smaller,
+and always for a long sentence. This client cannot read compressed metadata, so it prints
+`dropping malformed binary frame` and does not call `on_binary`. Ask for short sentences.
 
 ## Accept only your server
 
