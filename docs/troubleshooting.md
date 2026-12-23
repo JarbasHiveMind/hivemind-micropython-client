@@ -19,7 +19,7 @@ read the log of hivemind-core too.
 | An import error that names `hivemind.version` | The package from `mip` has no `version.py` ([issue 26](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/26)) | Copy the whole `hivemind` folder. On a standard MicroPython build the import stops before this file: see [On a device](#on-a-device) |
 | `coroutine ... was never awaited` | A callback is an `async def` function ([issue 28](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/28)) | Use a normal function that starts a task |
 | `ConnectionRefusedError` | No server at this address and port | Check `host` and `port` |
-| The state goes from 3 to 0 | `psk` or `server_noise_key` is wrong | Make the PSK again with the password and the public key of this server |
+| The state goes from 3 to 0 | `psk` or `server_noise_key` is wrong. When the client has the server key, `noise_static_key` can also be wrong or not set | Make the PSK again with the password and the public key of this server. Pass the same `noise_static_key` for each connection |
 | The state goes from 1 to 0 again and again | The access key is wrong | Check `access_key` |
 | No answer to a question | The server does not allow the message type, or it has no agent | Run `hivemind-core allow-msg`, and check the agent |
 | The session ends after a message arrives | A callback error, or a split message ([issue 31](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/31)) | Catch errors in the callback. Keep messages small |
