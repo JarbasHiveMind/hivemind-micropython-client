@@ -7,32 +7,37 @@ verify: for t in 'legacy_hub is not set' 'psk must be exactly 32 bytes'; do grep
 see: integration-testing.md
 -->
 
-The client hides most errors, so read the log of hivemind-core first. It names the reason for each
-refusal.
+This page lists the failures of a connection and their causes. The client hides most errors, so
+read the log of hivemind-core too.
 
 ## Errors of the client
 
 | What you see | Cause | What to do |
 | :--- | :--- | :--- |
-| `hub cannot complete the mandatory Noise handshake and legacy_hub is not set` | You passed no `psk`, or the server has no protocol version 3 | Pass `psk` |
-| `psk must be exactly 32 bytes` | The PSK has the wrong length | Copy only the last line that `derive-psk` prints |
+| `legacy_hub is not set; refusing to fall back` | You passed no `psk`, or the server offers no version 3 handshake that the client has | Pass `psk` |
+| `psk must be exactly 32 bytes` | The PSK has the wrong length | Copy the 64 hexadecimal characters that `derive-psk` prints |
 | `No module named 'hivemind.version'` | The package from `mip` is not complete ([issue 26](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/26)) | Copy the whole `hivemind` folder |
-| `coroutine ... was never awaited` | `on_connected` is an `async def` function ([issue 28](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/28)) | Use a normal function that starts a task |
+| `coroutine ... was never awaited` | A callback is an `async def` function ([issue 28](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/28)) | Use a normal function that starts a task |
 | `ConnectionRefusedError` | No server at this address and port | Check `host` and `port` |
-| The state goes from 3 to 0 and the program ends | The PSK is wrong | Make it again with the password and the public key of this server |
+| The state goes from 3 to 0 | `psk` or `server_noise_key` is wrong | Make the PSK again with the password and the public key of this server |
 | The state goes from 1 to 0 again and again | The access key is wrong | Check `access_key` |
-| The session ends after a message arrives | An error in a callback, or a message larger than 65518 bytes | Catch errors in the callback. Keep messages small |
+| No answer to a question | The server does not allow the message type, or it has no agent | Run `hivemind-core allow-msg`, and check the agent |
+| The session ends after a message arrives | A callback error, or a split message ([issue 31](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/31)) | Catch errors in the callback. Keep messages small |
 
 ## Log of the server
 
 | Text | Cause | What to do |
 | :--- | :--- | :--- |
 | `invalid api key` | Wrong access key | Check `access_key` |
-| `handshake failure: InvalidTag` | Wrong PSK or wrong server key | Check `psk` and `server_noise_key` |
+| `handshake failure: InvalidTag` | The device passed `server_noise_key`, and `psk`, `server_noise_key` or `noise_static_key` is wrong | Check the three keys |
 | `contradicts the pinned key` | The device has another key than before | Pass `noise_static_key`, then run `hivemind-core reset-noise-pin` with the Node ID number of the client |
+| `too many failed handshakes` | Too many wrong attempts, for example with a wrong `psk` | Correct the keys, then wait |
 | `acl_disallowed_type` | The server does not allow this message type | Run `hivemind-core allow-msg` |
 | `bad authorization` | The user name and access key give a `+` in Base64 ([issue 32](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/32)) | Use a user name with letters and digits only |
 | `Ignoring received binary audio input` | The server has no audio plugin | Install hivemind-audio-binary-protocol |
+
+Without `server_noise_key`, the client finds a wrong `psk` before the server does. The log then
+shows no `handshake failure` line for it.
 
 ## The client does not connect again
 
@@ -46,7 +51,7 @@ async def stay_connected():
     while True:
         try:
             await client.connect()
-        except OSError as error:
+        except Exception as error:
             print("No server:", error)
         await asyncio.sleep(5)
 ```

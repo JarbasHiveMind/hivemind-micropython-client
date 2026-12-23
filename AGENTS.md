@@ -12,7 +12,8 @@ source runs on CPython and is written for MicroPython.
 | `hivemind/noise.py` | Noise for protocol version 3, and X25519 |
 | `hivemind/crypto.py` | Ciphers, hashes, and the encodings of legacy sessions |
 | `hivemind/binary.py` | The binary message format |
-| `package.json` | The file list for `mip`. Each file of `hivemind/` must be in it |
+| `hivemind/version.py` | The version. `package.json` repeats it |
+| `package.json` | The file list for `mip`. Each file of `hivemind/` must be in it. `version.py` is not ([issue 26](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/26)) |
 | `examples/` | Two programs |
 | `test/` | All tests. `docs/integration-testing.md` explains them |
 | `docs/` | The documentation. Start at `docs/index.md` |
@@ -33,18 +34,20 @@ There is no `pyproject.toml`. The package is not on PyPI.
 - The PSK is made on a computer. Never add argon2id to the device code.
 - `noise_static_key` identifies the device, and `server_noise_key` identifies the server. Never
   replace or drop a key that the program passed.
-- A refused credential must fail at once and not start a new attempt. The code does not do this:
-  see issue 30.
-- The device code imports only what MicroPython has. The tests can use other packages.
-- The bytes on the wire must match `hivemind-bus-client`. Treat a failure in `test_conformance.py`
-  or `test_noise_integration.py` as a defect of the wire format.
+- A refused credential must fail at once and not start a new attempt. The client does not do this
+  for a wrong access key
+  ([issue 30](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/30)).
+- Device code must import only what MicroPython has. The imports of `typing` break this rule
+  ([issue 27](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/27)). The tests
+  can use other packages.
+- The bytes on the wire must match `hivemind-bus-client` and `poorman_handshake`. Treat a failure
+  in `test_conformance.py` or `test_noise_integration.py` as a defect of the wire format.
 - Memory is small on a device. Do not copy or buffer data without a need.
-- Never put a password, a PSK or a static key in source, tests or a log.
+- Never put a real password, PSK or static key in source, tests or a log.
 
 ## Rules for changes
 
-- Branch from `dev` and open a draft pull request against `dev`. Never push to `dev` or `master`,
-  and never merge a release pull request.
+- Branch from `dev` and open a draft pull request against `dev`. Never push to `dev` or `master`.
 - Use conventional commits. `feat:` is only for a feature that a user sees.
 - Each pull request, issue and comment that an agent writes starts with a line that names the model
   and says that no human reviewed the text.

@@ -7,7 +7,8 @@ verify: for f in examples/*.py; do grep -q "$f" docs/examples.md || exit 1; done
 see: troubleshooting.md
 -->
 
-Each part uses the `client` from [getting started](getting-started.md).
+This page shows how to send messages and audio, and what the two example programs do. Each part
+uses the `client` from [getting started](getting-started.md).
 
 ## Send any bus message
 
@@ -21,6 +22,23 @@ prints:
 ```bash
 hivemind-core allow-msg my.skill:event 7
 ```
+
+## Prepare the server for audio
+
+The two audio parts need a server with
+[hivemind-audio-binary-protocol](https://github.com/JarbasHiveMind/hivemind-audio-binary-protocol):
+
+```bash
+uv pip install --prerelease=allow hivemind-audio-binary-protocol
+```
+
+Add this key to `~/.config/hivemind-core/server.json`, then start the server again:
+
+```json
+"binary_protocol": {"module": "hivemind-audio-binary-protocol-plugin"}
+```
+
+The plugin also needs speech plugins. Its README shows the settings.
 
 ## Send a microphone stream
 
@@ -40,7 +58,8 @@ async def stream(microphone):
 
 ## Get speech audio
 
-Ask for the sound of a sentence with `speak:synth`. The server sends a WAV file:
+Ask for the sound of a sentence with `speak:synth`. The server sends back the audio file that its
+speech plugin makes. This program saves it as a WAV file:
 
 ```python
 from hivemind.binary import BIN_TTS_AUDIO
@@ -55,16 +74,21 @@ client.on_binary = on_binary
 await client.send_bus_message("speak:synth", {"utterance": "hello", "lang": "en-US"})
 ```
 
-The server must allow `speak:synth` for this client. A file larger than 65518 bytes ends the
-session ([issue 31](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/31)).
-That is about two seconds of sound at 16 kHz.
+The server must allow `speak:synth` for this client:
 
-Both audio parts need a server with
-[hivemind-audio-binary-protocol](https://github.com/JarbasHiveMind/hivemind-audio-binary-protocol).
+```bash
+hivemind-core allow-msg speak:synth 7
+```
+
+The server splits a message larger than 65000 bytes into several frames. This client cannot join
+them, and the session ends
+([issue 31](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/31)). At 16 kHz,
+16-bit mono, that is about two seconds of sound.
 
 ## Accept only your server
 
-After the first connection, `client.server_noise_key` has the public key of the server. Store it:
+After the first connection, `client.server_noise_key` has the public key of the server. Print it
+and store it:
 
 ```python
 print(client.server_noise_key.hex())
@@ -87,7 +111,9 @@ The two programs do not work without changes
 2. Change `on_ready` to a normal function that starts a task.
 3. In `mic_satellite.py`, use `BIN_RAW_AUDIO` for the stream.
 
-`mic_satellite.py` expects an INMP441 microphone:
+`mic_satellite.py` also meets the MicroPython limit of
+[issue 27](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/27). It expects an
+INMP441 microphone:
 
 | Microphone pin | GPIO |
 | :--- | :--- |

@@ -7,6 +7,8 @@ verify: for f in test/test_*.py; do grep -q "$(basename $f)" docs/integration-te
 see: index.md
 -->
 
+This page shows how to run the tests and what to check with a real server.
+
 ## Run the tests
 
 ```bash
@@ -20,8 +22,8 @@ The tests run on CPython and need no server and no device.
 | File | What it tests |
 | :--- | :--- |
 | `test_noise.py` | The version 3 handshake and messages against fixed values |
-| `test_noise_integration.py` | The client against the version 3 code of the Python library |
-| `test_core5_shake.py` | The first handshake message of hivemind-core 5 |
+| `test_noise_integration.py` | The client against the Noise code of `poorman_handshake`, which the server uses |
+| `test_core5_shake.py` | The answer of the client to the handshake parameters of hivemind-core 5 |
 | `test_crypto.py` | The ciphers, the encodings and the legacy key |
 | `test_conformance.py` | The same output as `hivemind-bus-client`, for the legacy session and the binary format |
 | `test_binary.py` | The binary message format |

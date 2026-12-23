@@ -8,11 +8,11 @@ see: docs/index.md
 -->
 
 A small [HiveMind](https://github.com/JarbasHiveMind/HiveMind-core) client in pure Python. It gives
-a device an encrypted connection to an [OpenVoiceOS](https://openvoiceos.org) assistant, and it
-needs no package for its cryptography.
+a program an encrypted connection to an [OpenVoiceOS](https://openvoiceos.org) assistant or another
+agent behind a HiveMind server. It needs no package for its cryptography.
 
 > **Experimental.** The client works with hivemind-core 5 on CPython. It does not run on a standard
-> MicroPython build, and no run on a device is known. See
+> MicroPython build, and no test runs it on a device. See
 > [issue 26](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/26) and
 > [issue 27](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/27).
 
@@ -24,16 +24,26 @@ You need Python 3.10 or later and [uv](https://docs.astral.sh/uv/):
 git clone https://github.com/JarbasHiveMind/hivemind-micropython-client
 cd hivemind-micropython-client
 uv venv
-uv pip install websockets cryptography
+uv pip install websockets
 ```
+
+You also need a server, a client entry on that server, and two keys.
+[Getting started](docs/getting-started.md) shows how to make them. The server refuses each message
+type that you did not allow for the client.
+
+Save this program in the repository folder and run it with `.venv/bin/python`. It connects and
+prints each bus message that arrives:
 
 ```python
-client = HiveMindClient(host="server-address", port=5678, username="esp32",
-                        access_key="ACCESS_KEY", password="PASSWORD", psk="PSK")
-await client.connect()
-```
+import asyncio
+from hivemind.client import HiveMindClient
 
-[Getting started](docs/getting-started.md) shows how to make the keys, and a full program.
+client = HiveMindClient(host="server-address", port=5678, username="esp32",
+                        access_key="ACCESS_KEY", password="PASSWORD",
+                        psk="PSK", noise_static_key="DEVICE_KEY")
+client.on_bus_message = lambda name, data, context: print(name, data)
+asyncio.run(client.connect())
+```
 
 ## Documentation
 
@@ -44,13 +54,14 @@ await client.connect()
 | [Examples](docs/examples.md) | Messages, audio, and the two example programs |
 | [Troubleshooting](docs/troubleshooting.md) | Errors, causes and known defects |
 | [Testing](docs/integration-testing.md) | The tests, and a check with a real server |
+| [HiveMind community docs](https://jarbashivemind.github.io/HiveMind-community-docs/satellites/microcontrollers/) | Microcontroller clients in a HiveMind network |
 
 ## Related projects
 
 - [hivemind-esp32-client](https://github.com/JarbasHiveMind/hivemind-esp32-client): a client in C
   for ESP-IDF.
 - [hivemind-websocket-client](https://github.com/JarbasHiveMind/hivemind-websocket-client): the
-  Python client, which has the full protocol. Use it on a computer or a Raspberry Pi.
+  Python client, which has more of the protocol. Use it on a computer or a Raspberry Pi.
 
 ## License
 

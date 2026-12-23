@@ -7,22 +7,23 @@ verify: for f in $(ls docs/*.md | grep -v index); do grep -q "($(basename $f))" 
 see: getting-started.md
 -->
 
-Talk to a HiveMind server from a small device, with the encryption in pure Python.
+Connect a Python program to a HiveMind server, with the encryption in pure Python.
 
 ```mermaid
 flowchart LR
     D[Microphone, button, sensor] --> P[Your program]
     P <--> C[HiveMindClient]
     C <-->|"WebSocket, Noise encryption"| H[hivemind-core]
-    H <--> O[OpenVoiceOS]
+    H <--> O[Agent, such as OpenVoiceOS]
 ```
+
+With a `client` made as in [getting started](getting-started.md), these lines print each bus message
+that arrives:
 
 ```python
 client.on_bus_message = lambda name, data, context: print(name, data)
 await client.connect()
 ```
-
-[Getting started](getting-started.md) has the full program.
 
 ## Pages
 
@@ -43,19 +44,19 @@ await client.connect()
 
 ## Protocol support
 
-The [Python client](https://github.com/JarbasHiveMind/hivemind-websocket-client) has the full
-protocol. This client is behind it:
+The [Python client](https://github.com/JarbasHiveMind/hivemind-websocket-client) has more of the
+protocol than this client:
 
 | Feature | This client | Python client |
 | :--- | :--- | :--- |
-| Protocol version | 3. Version 1 only with `legacy_hub` | 3. Version 1 only on request |
+| Protocol version | 3. The older password handshake only with `legacy_hub` | 3. The older handshake with a server that has no version 3 |
 | Handshake | Noise `XXpsk2`, or `KKpsk0` when the server key is known | The same |
 | Key from the password | No. You make it on a computer | Yes, with argon2id |
-| Encryption | ChaCha20-Poly1305 with SHA-256 | Also AES-256-GCM and BLAKE2s |
+| Encryption of a version 3 session | ChaCha20-Poly1305 with SHA-256 | Also AES-256-GCM |
 | Bus messages | Yes | Yes |
 | Binary messages | Sent and received, without metadata | Yes, with metadata |
 | Compressed messages | No | Yes |
-| Messages larger than 65518 bytes | No. The session ends ([issue 31](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/31)) | Yes |
+| Messages split over several frames | No. The session ends ([issue 31](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/31)) | Yes |
 | `wss://` | No | Yes |
-| Escalate, propagate, query | Received only | Yes |
-| Answer to a network map request | Yes | Yes |
+| Broadcast, propagate, escalate, query, cascade | No. The content is lost | Yes |
+| Answer to a network map request | No | Yes |
