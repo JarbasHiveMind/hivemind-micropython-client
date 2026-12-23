@@ -11,6 +11,8 @@ This page shows how to run the tests and what to check with a real server.
 
 ## Run the tests
 
+You need [uv](https://docs.astral.sh/uv/).
+
 ```bash
 uv venv
 uv pip install --prerelease=allow -r test-requirements.txt

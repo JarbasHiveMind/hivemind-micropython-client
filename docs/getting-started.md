@@ -9,11 +9,12 @@ see: api.md
 
 At the end of this page a program sends text to your assistant and prints the answer.
 
-You need two things:
+You need three things:
 
 - A computer with Python 3.10 or later, for the client.
 - A server that runs [hivemind-core](https://github.com/JarbasHiveMind/HiveMind-core) 5. The server
   needs Python 3.11 or later.
+- [uv](https://docs.astral.sh/uv/) on both computers.
 
 ## 1. Install the client
 
@@ -72,8 +73,8 @@ computer. In a second terminal on the server, run:
 
 ```bash
 . ~/hivemind-server/bin/activate
-hivemind-core derive-psk --password "the password from step 2" \
-  --node-id "$(jq -r .public_key ~/.config/hivemind/hivemind-core/_identity.json)"
+NODE_ID=$(python3 -c 'import json, pathlib; print(json.loads((pathlib.Path.home() / ".config/hivemind/hivemind-core/_identity.json").read_text())["public_key"])') &&
+hivemind-core derive-psk --password "the password from step 2" --node-id "$NODE_ID"
 ```
 
 The command prints the pre-shared key (PSK): 64 hexadecimal characters. The node ID is the public
@@ -81,7 +82,8 @@ key of the server, not the number that `add-client` prints. The PSK is valid for
 this password only.
 
 The server makes its identity file when it starts. If that file is missing but
-`~/.config/hivemind/_identity.json` exists, the server uses the second file.
+`~/.config/hivemind/_identity.json` exists, the server uses the second file. Then put the path of the
+second file in the command.
 
 The device also needs its own key, which stays the same for each connection:
 

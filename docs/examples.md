@@ -33,7 +33,9 @@ The two audio parts need a server with
 uv pip install --prerelease=allow hivemind-audio-binary-protocol
 ```
 
-Add this key to `~/.config/hivemind-core/server.json`, then start the server again:
+Set this key in `~/.config/hivemind-core/server.json`, then start the server again. The first start
+of the server writes the file with `"module": null` in this key, so change the existing key and do
+not add a second one:
 
 ```json
 "binary_protocol": {"module": "hivemind-audio-binary-protocol-plugin"}

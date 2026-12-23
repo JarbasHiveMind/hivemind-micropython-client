@@ -34,7 +34,7 @@ read the log of hivemind-core too.
 | `too many failed handshakes` | Too many wrong attempts, for example with a wrong `psk` | Correct the keys, then wait |
 | `acl_disallowed_type` | The server does not allow this message type | Run `hivemind-core allow-msg` |
 | `bad authorization` | The user name and access key give a `+` in Base64 ([issue 32](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/32)) | Use a user name with letters and digits only |
-| `Ignoring received binary audio input` or `Ignoring received binary STT input` | The server has no audio plugin | Install hivemind-audio-binary-protocol |
+| `Ignoring received binary audio input` or `Ignoring received binary STT input` | The server uses no audio plugin | Install one and name it in `server.json`: see [Prepare the server for audio](examples.md#prepare-the-server-for-audio) |
 
 Without `server_noise_key`, the client finds a wrong `psk` before the server does. The log then
 shows no `handshake failure` line for it.
@@ -42,7 +42,7 @@ shows no `handshake failure` line for it.
 ## The client does not connect again
 
 `connect()` returns when the connection ends, and the new attempt runs in a task. The program must
-stay alive for it. When one new attempt fails, the client stops
+stay alive for it. When one new attempt cannot reach the server, the client stops
 ([issue 30](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/30)). For a program
 that must stay connected, set `reconnect_ms=0` and write the loop:
 

@@ -42,13 +42,14 @@ not set `legacy_hub` for hivemind-core 5.
 | Method | Result |
 | :--- | :--- |
 | `connect()` | Connects, then receives messages. Returns when the connection ends |
-| `disconnect()` | Closes the connection |
+| `disconnect()` | Closes the connection. It does not cancel a new attempt that already waits after a lost connection |
 | `send_utterance(text, lang="en-us")` | Sends `recognizer_loop:utterance` |
 | `send_bus_message(msg_type, data=None, context=None)` | Sends a bus message. Without a context, the client adds the session and the site |
 | `send_binary(bin_type, data)` | Sends binary data |
 
-All methods are coroutines. A send method raises an error when there is no session. Send only in
-the state `STATE_READY`.
+All methods are coroutines. Before the first session and after `disconnect()`, a send method raises
+an error. During a new attempt after a lost connection it can send with the old session and raise no
+error, and the server cannot read that message. Send only in the state `STATE_READY`.
 
 ## Callbacks
 
