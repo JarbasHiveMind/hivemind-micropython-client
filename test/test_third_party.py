@@ -11,10 +11,9 @@ from hivemind_bus_client.encryption import encrypt_as_json
 from test_integration import _CIPHER, _ENCODING, _PASSWORD, MockHub, MockWebSocket
 
 PAYLOAD = {"app": "chess", "move": "e4"}
+THIRD_PARTY = {"msg_type": "3rdparty", "payload": PAYLOAD}
 
 
-@pytest.mark.xfail(strict=True, raises=ValueError,
-                   reason="hivemind-micropython-client#34")
 def test_a_binary_frame_carries_the_type_as_code_11():
     frame = encode(11, 0, b"{}", json.dumps(PAYLOAD).encode())
 
@@ -24,9 +23,12 @@ def test_a_binary_frame_carries_the_type_as_code_11():
     assert json.loads(decoded["payload"]) == PAYLOAD
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="hivemind-micropython-client#34")
-def test_a_third_party_message_reaches_its_callback():
+@pytest.mark.parametrize("envelope", [
+    THIRD_PARTY,
+    {"msg_type": "propagate", "payload": THIRD_PARTY},
+    {"msg_type": "broadcast", "payload": THIRD_PARTY},
+], ids=["direct", "propagate", "broadcast"])
+def test_a_third_party_message_reaches_its_callback(envelope):
     client = HiveMindClient(
         host="mock", port=0, username="u", access_key="k",
         password=_PASSWORD, site_id="mock-sat", reconnect_ms=0,
@@ -45,7 +47,7 @@ def test_a_third_party_message_reaches_its_callback():
         while client.state != STATE_READY:
             await asyncio.sleep(0)
         client._ws.queue_server(encrypt_as_json(
-            hub.key, json.dumps({"msg_type": "3rdparty", "payload": PAYLOAD}),
+            hub.key, json.dumps(envelope),
             _CIPHER, _ENCODING))
         while not client._ws._inbox.empty():
             await asyncio.sleep(0)
