@@ -30,7 +30,7 @@ The first five options are required.
 | `noise_static_key` | A random key for each connection | The private key of the device, in the same format. Set it, or the server refuses the second connection |
 | `server_noise_key` | `None` | The public X25519 key of the server. When set, the client accepts no other server in a version 3 session. A legacy session does not check it. It uses the shorter handshake if the server offers it |
 | `max_protocol_version` | `3` | A value below 3 needs `legacy_hub` |
-| `legacy_hub` | `False` | Permits the old password handshake with a server that has no version 3 |
+| `legacy_hub` | `False` | Permits the old password handshake. The client then uses it when you pass no `psk`, when `max_protocol_version` is below 3, or when the server offers no version 3 handshake that the client has |
 | `preferred_cipher` | `"AES-GCM"` | For a legacy session only. The other value is `"CHACHA20-POLY1305"` |
 | `preferred_encoding` | `"JSON-HEX"` | The text encoding of a legacy session |
 
