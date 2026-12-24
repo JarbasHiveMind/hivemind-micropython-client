@@ -98,7 +98,7 @@ This client cannot read compressed metadata. For such a message in one frame, it
 
 ## Accept only your server
 
-After the first connection, `client.server_noise_key` has the public key of the server. Print it
+After the first version 3 handshake, `client.server_noise_key` has the public key of the server. Print it
 and store it:
 
 ```python
@@ -106,7 +106,7 @@ print(client.server_noise_key.hex())
 ```
 
 Pass the text as `server_noise_key` the next time. The client then refuses a server with another
-key.
+key in a version 3 session. A legacy session, which needs `legacy_hub`, does not check the key.
 
 ## Example programs
 

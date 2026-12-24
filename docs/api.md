@@ -28,7 +28,7 @@ The first five options are required.
 | `reconnect_ms` | `5000` | Time before a new attempt after a lost connection. `0` stops new attempts |
 | `psk` | `None` | The PSK, as 32 bytes or 64 hexadecimal characters. hivemind-core 5 requires it |
 | `noise_static_key` | A random key for each connection | The private key of the device, in the same format. Set it, or the server refuses the second connection |
-| `server_noise_key` | `None` | The public X25519 key of the server. When set, the client accepts no other server. It uses the shorter handshake if the server offers it |
+| `server_noise_key` | `None` | The public X25519 key of the server. When set, the client accepts no other server in a version 3 session. A legacy session does not check it. It uses the shorter handshake if the server offers it |
 | `max_protocol_version` | `3` | A value below 3 needs `legacy_hub` |
 | `legacy_hub` | `False` | Permits the old password handshake with a server that has no version 3 |
 | `preferred_cipher` | `"AES-GCM"` | For a legacy session only. The other value is `"CHACHA20-POLY1305"` |
@@ -42,14 +42,15 @@ not set `legacy_hub` for hivemind-core 5.
 | Method | Result |
 | :--- | :--- |
 | `connect()` | Connects, then receives messages. Returns when the connection ends |
-| `disconnect()` | Closes the connection. It does not cancel a new attempt that already waits after a lost connection |
+| `disconnect()` | Closes the connection. The client connects again after `reconnect_ms`, so set `client.reconnect_ms = 0` before the call to stay disconnected. The call does not cancel a new attempt that already waits after a lost connection |
 | `send_utterance(text, lang="en-us")` | Sends `recognizer_loop:utterance` |
 | `send_bus_message(msg_type, data=None, context=None)` | Sends a bus message. Without a context, the client adds the session and the site |
 | `send_binary(bin_type, data)` | Sends binary data |
 
-All methods are coroutines. Before the first session and after `disconnect()`, a send method raises
-an error. During a new attempt after a lost connection it can send with the old session and raise no
-error, and the server cannot read that message. Send only in the state `STATE_READY`.
+All methods are coroutines. Before the first session, and after `disconnect()` until a new session
+is ready, a send method raises an error. During a new attempt after a lost connection it can send
+with the old session and raise no error, and the server cannot read that message. Send only in the
+state `STATE_READY`.
 
 ## Callbacks
 
@@ -76,7 +77,7 @@ When the server refuses a message type, `on_bus_message` gets `hive.policy.denie
 | Attribute | Content |
 | :--- | :--- |
 | `state` | The state, from the table below |
-| `server_noise_key` | The public key of the server, after the first connection. Store it and pass it as the option |
+| `server_noise_key` | The public key of the server, after the first version 3 handshake. Store it and pass it as the option |
 | `last_error` | The reason when the client refuses the legacy handshake. `None` in all other cases |
 
 ## States
