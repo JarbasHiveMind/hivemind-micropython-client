@@ -95,8 +95,8 @@ MSG_QUERY: int = 7
 MSG_CASCADE: int = 8
 MSG_PING: int = 9
 MSG_RENDEZVOUS: int = 10
+MSG_THIRDPARTY: int = 11
 MSG_BINARY: int = 12
-# Code 11 was THIRDPRTY and is reserved; it must never be reused.
 # There is no PONG message type: a PING is answered with a responsive PING
 # carrying the same flood_id (HIVEMIND-MSG-1 §4, HIVEMIND-NODE-1 §4).
 
@@ -107,7 +107,7 @@ _TYPE_NAMES: Dict[int, str] = {
     0: "shake", 1: "bus", 2: "shared_bus", 3: "broadcast",
     4: "propagate", 5: "escalate", 6: "hello", 7: "query",
     8: "cascade", 9: "ping", 10: "rendezvous",
-    12: "bin",
+    11: "3rdparty", 12: "bin",
 }
 _NAME_TO_TYPE: Dict[str, int] = {v: k for k, v in _TYPE_NAMES.items()}
 
@@ -227,6 +227,7 @@ class HiveMindClient:
         # Callbacks
         self.on_bus_message: Optional[Callable[[str, dict, dict], None]] = None
         self.on_binary: Optional[Callable[[int, bytes], None]] = None
+        self.on_third_party: Optional[Callable[[dict], None]] = None
         self.on_state_change: Optional[Callable[[int], None]] = None
         self.on_connected: Optional[Callable[[], None]] = None
 
@@ -686,6 +687,11 @@ class HiveMindClient:
         if msg_type == "ping":
             await self._handle_ping(payload)
 
+        elif (msg_type in ("broadcast", "propagate")
+              and payload.get("msg_type") == "3rdparty"):
+            if self.on_third_party is not None:
+                self.on_third_party(payload.get("payload", {}))
+
         elif msg_type in ("bus", "shared_bus", "broadcast", "propagate",
                           "escalate", "query", "cascade"):
             inner_type: str = payload.get("type", "")
@@ -693,6 +699,11 @@ class HiveMindClient:
             inner_context: dict = payload.get("context", {})
             if self.on_bus_message is not None:
                 self.on_bus_message(inner_type, inner_data, inner_context)
+
+        elif msg_type == "3rdparty":
+            # a message of the application: HiveMind gives it no meaning
+            if self.on_third_party is not None:
+                self.on_third_party(payload)
 
         elif msg_type == "bin":
             if self.on_binary is not None:

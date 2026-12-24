@@ -35,6 +35,7 @@ HiveMindClient (async) -> crypto backend -> WebSocket transport
 
 - `on_bus_message: Callable[[str, dict, dict], None]`: bus message received
 - `on_binary: Callable[[int, bytes], None]`: binary data received
+- `on_third_party: Callable[[dict], None]`: `3rdparty` message received, directly or inside a `propagate` or `broadcast`. The argument is the JSON object that your application defines. The client has no method to send this type
 - `on_state_change: Callable[[int], None]`: FSM state transition
 - `on_connected: Callable[[], None]`: handshake complete
 

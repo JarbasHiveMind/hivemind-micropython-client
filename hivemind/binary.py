@@ -17,10 +17,9 @@ MSG_BINARY = 12
 # HIVEMIND-WIRE-1 §4.1: the frame-format version this client implements.
 FRAME_FORMAT_VERSION = 1
 
-# HIVEMIND-WIRE-1 §4.2: assigned message-type codes (0-10 and 12); 11 is
-# reserved (removed THIRDPRTY), 13-31 are unassigned. A receiver MUST
-# reject any other code as malformed rather than mapping it to a type.
-ASSIGNED_MSG_TYPES = frozenset(range(11)) | {MSG_BINARY}
+# HIVEMIND-WIRE-1 §4.2: codes 0-12 are assigned and 13-31 are not. A receiver
+# MUST reject any other code as malformed rather than mapping it to a type.
+ASSIGNED_MSG_TYPES = frozenset(range(13))
 
 
 class MalformedBinaryFrame(ValueError):

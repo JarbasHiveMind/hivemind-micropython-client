@@ -75,7 +75,7 @@ class TestBinaryCodec(unittest.TestCase):
 
     def test_all_assigned_message_types_roundtrip(self) -> None:
         """Every HIVEMIND-WIRE-1 §4.2 assigned message type must roundtrip."""
-        self.assertEqual(ASSIGNED_MSG_TYPES, frozenset(range(11)) | {12})
+        self.assertEqual(ASSIGNED_MSG_TYPES, frozenset(range(13)))
         for mt in sorted(ASSIGNED_MSG_TYPES):
             bt = BIN_RAW_AUDIO if mt == MSG_BINARY else 0
             frame = encode(mt, bt, b'{}', b'x')
@@ -108,11 +108,6 @@ class TestMalformedFrames(unittest.TestCase):
     def test_unimplemented_frame_format_version_255_rejected(self) -> None:
         frame = _encode_with_version(1, 0, b'{}', b'x', 255)
         with self.assertRaisesRegex(MalformedBinaryFrame, "255"):
-            decode(frame)
-
-    def test_reserved_code_11_rejected(self) -> None:
-        frame = encode(11, 0, b'{}', b'x')
-        with self.assertRaises(MalformedBinaryFrame):
             decode(frame)
 
     def test_unassigned_code_13_rejected(self) -> None:
