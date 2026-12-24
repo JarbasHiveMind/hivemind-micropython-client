@@ -1,114 +1,136 @@
 # Examples
+<!-- agent-hint
+covers: bus messages, audio in and out, the server key, the two example programs and their limits
+source: hivemind/client.py, hivemind/binary.py, examples/
+generated: no
+verify: for f in examples/*.py; do grep -q "$f" docs/examples.md || exit 1; done && ! grep -q psk examples/*.py && for k in I2S_SCK:26 I2S_WS:25 I2S_SD:33; do grep -q "${k%:*} = ${k#*:}" examples/mic_satellite.py || exit 1; done
+see: troubleshooting.md
+-->
 
-Copy-paste patterns for common satellite tasks. Each runs on CPython as-is. On MicroPython, bring up Wi-Fi first (see `examples/text_satellite.py`).
+This page shows how to send messages and audio, and what the two example programs do. Each part
+uses the `client` from [getting started](getting-started.md).
 
-## 1. Send an utterance, receive the spoken reply
-
-```python
-import asyncio
-from hivemind.client import HiveMindClient
-
-async def main():
-    client = HiveMindClient(
-        host="192.168.1.100", port=5678,
-        username="esp32",
-        access_key="your-access-key",
-        password="your-password",
-        site_id="my-esp32",
-    )
-
-    def on_bus_message(msg_type, data, context):
-        if msg_type == "speak":
-            print("hub:", data.get("utterance"))
-
-    async def on_connected():
-        await client.send_utterance("what time is it")
-
-    client.on_bus_message = on_bus_message
-    client.on_connected = on_connected
-    await client.connect()
-
-asyncio.run(main())
-```
-
-## 2. Send an arbitrary bus message
-
-`send_bus_message` puts any OVOS message type onto the hub's bus:
+## Send any bus message
 
 ```python
-await client.send_bus_message(
-    "my.custom.skill:event",
-    data={"param": "value"},
-    context={"user_id": "alice"},
-)
+await client.send_bus_message("my.skill:event", {"param": "value"})
 ```
 
-When `context` is omitted, the client fills in the session id and `site_id` automatically.
+The server must allow the message type for this client. Use the Node ID number that `add-client`
+prints:
 
-## 3. Stream audio to the hub
+```bash
+hivemind-core allow-msg my.skill:event 7
+```
 
-Send raw PCM in chunks using the binary channel:
+## Prepare the server for audio
+
+The two audio parts need a server with
+[hivemind-audio-binary-protocol](https://github.com/JarbasHiveMind/hivemind-audio-binary-protocol):
+
+```bash
+. ~/hivemind-server/bin/activate
+uv pip install --prerelease=allow hivemind-audio-binary-protocol
+```
+
+Set this key in `~/.config/hivemind-core/server.json`, then start the server again. The first start
+of the server writes the file with `"module": null` in this key, so change the existing key and do
+not add a second one:
+
+```json
+"binary_protocol": {"module": "hivemind-audio-binary-protocol-plugin"}
+```
+
+The plugin also needs speech plugins. Its README shows the settings.
+
+## Send a microphone stream
+
+Send blocks of 16 kHz, 16-bit mono samples while the connection is ready:
 
 ```python
 from hivemind.binary import BIN_RAW_AUDIO
+from hivemind.client import STATE_READY
 
-# audio_chunk: e.g. 2048 bytes of 16 kHz 16-bit mono PCM from an I2S mic
-await client.send_binary(BIN_RAW_AUDIO, audio_chunk)
+
+async def stream(microphone):
+    while client.state == STATE_READY:
+        await client.send_binary(BIN_RAW_AUDIO, await microphone.read(1024))
 ```
 
-## 4. Receive TTS audio from the hub
+`microphone` is your own object. The server detects the wake word in the stream.
 
-Register a binary callback and play back what the hub sends:
+## Get speech audio
+
+Ask for the sound of a sentence with `speak:synth`. The server sends back the audio file that its
+speech plugin makes, in the format of that plugin. This program saves it. The name `answer.wav` is
+correct when the plugin makes WAV audio:
 
 ```python
 from hivemind.binary import BIN_TTS_AUDIO
 
+
 def on_binary(bin_type, data):
     if bin_type == BIN_TTS_AUDIO:
-        play_audio(data)   # raw PCM
+        open("answer.wav", "wb").write(data)
+
 
 client.on_binary = on_binary
+await client.send_bus_message("speak:synth", {"utterance": "hello", "lang": "en-US"})
 ```
 
-Binary payload types are defined in `hivemind/binary.py`: `BIN_RAW_AUDIO`, `BIN_NUMPY_IMAGE`, `BIN_FILE`, `BIN_STT_TRANSCRIBE`, `BIN_STT_HANDLE`, `BIN_TTS_AUDIO`.
+The server must allow `speak:synth` for this client:
 
-## 5. Track connection state
+```bash
+hivemind-core allow-msg speak:synth 7
+```
+
+The server splits a message larger than 65000 bytes into several frames. This client cannot join
+them, and the session ends
+([issue 31](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/31)). At 16 kHz,
+16-bit mono, that is about two seconds of sound.
+
+The metadata of the audio message contains the sentence. The server compresses the metadata when
+that makes the message smaller, or when the metadata is larger than 255 bytes. When the metadata is
+larger than 255 bytes also after compression, the server sends no audio.
+
+This client cannot read compressed metadata. For such a message in one frame, it prints
+`dropping malformed binary frame` and does not call `on_binary`. Ask for short sentences.
+
+## Accept only your server
+
+After the first version 3 handshake, `client.server_noise_key` has the public key of the server. Print it
+and store it:
 
 ```python
-from hivemind.client import (
-    STATE_DISCONNECTED, STATE_CONNECTING, STATE_HELLO_RECEIVED,
-    STATE_HANDSHAKE_SENT, STATE_KEY_DERIVED, STATE_READY,
-)
-
-client.on_state_change = lambda state: print("state:", state)
+print(client.server_noise_key.hex())
 ```
 
-`STATE_READY` means the encrypted session is established.
+Pass the text as `server_noise_key` the next time. The client then refuses a server with another
+key in a version 3 session. A legacy session, which needs `legacy_hub`, does not check the key.
 
-## 6. Choose cipher and encoding
+## Example programs
 
-```python
-client = HiveMindClient(
-    host="192.168.1.100", port=5678,
-    username="esp32", access_key="key", password="pass",
-    preferred_cipher="CHACHA20-POLY1305",   # or "AES-GCM"
-    preferred_encoding="JSON-B91",          # most compact; needs z85base91
-)
-```
+| File | What it does |
+| :--- | :--- |
+| `examples/text_satellite.py` | Connects and sends "hello world". Also starts on CPython |
+| `examples/mic_satellite.py` | Sends the sound of an I2S microphone. Needs MicroPython |
 
-The hub makes the final choice during the handshake. The seven encodings trade size against speed:
+The two programs do not work without changes
+([issue 29](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/29)):
 
-| Encoding | Relative size | Notes |
-| --- | --- | --- |
-| `JSON-HEX` | 200% | Default, simplest |
-| `JSON-B64` | 133% | Standard base64 |
-| `JSON-URLSAFE-B64` | 133% | URL-safe base64 |
-| `JSON-B32` | 160% | Case-insensitive transports |
-| `JSON-Z85B` | 125% | Needs `z85base91` |
-| `JSON-Z85P` | 125% | Needs `z85base91` |
-| `JSON-B91` | 122% | Most compact, needs `z85base91` |
+1. Pass `psk` and `noise_static_key` to `HiveMindClient`.
+2. Change `on_ready` to a normal function that starts a task.
+3. In `mic_satellite.py`, use `BIN_RAW_AUDIO` for the stream.
 
-See the runnable [`examples/`](../examples/) for the full text and mic satellites.
+`mic_satellite.py` also meets the MicroPython limit of
+[issue 27](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/27). It expects an
+INMP441 microphone:
+
+| Microphone pin | GPIO |
+| :--- | :--- |
+| Clock | 26 |
+| Word select | 25 |
+| Data | 33 |
 
 ---
-[← Getting started](getting-started.md) · [Home](../README.md) · [Troubleshooting →](troubleshooting.md)
+[← API](api.md) · [Home](index.md) · [Troubleshooting →](troubleshooting.md)

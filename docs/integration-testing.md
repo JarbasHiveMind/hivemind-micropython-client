@@ -1,127 +1,63 @@
-# Integration & Conformance Testing
+# Testing
+<!-- agent-hint
+covers: the tests on CPython, what each file checks, a check with a real server, what no test covers
+source: test/, test-requirements.txt, .github/workflows/
+generated: no
+verify: for f in test/test_*.py; do grep -q "$(basename $f)" docs/integration-testing.md || exit 1; done && test -f test-requirements.txt
+see: index.md
+-->
 
-This client is tested at two levels. The first runs in CI on every PR with no
-board and no network. The second is a manual procedure against a real hub and,
-optionally, real hardware.
+This page shows how to run the tests and what to check with a real server.
 
-## 1. Automated tests (CI, no hub, no board)
+## Run the tests
 
-`test/` runs entirely under CPython and is what the GitHub Actions workflow
-executes on every push and PR to `dev`/`master`. It needs only the reference
-HiveMind stack (`test-requirements.txt`):
-
-```bash
-uv pip install -r test-requirements.txt
-PYTHONPATH="$PWD" pytest test/ -v
-```
-
-| File | What it proves |
-|------|----------------|
-| `test_crypto.py` | AES-GCM / ChaCha20-Poly1305 and all JSON encodings round-trip, plus HMAC/PBKDF2 against RFC vectors. |
-| `test_binary.py` | The bitstring binary codec round-trips for every message type. |
-| `test_conformance.py` | Byte-for-byte Protocol-V1 interop **against the reference `hivemind-bus-client`**. Covers key derivation, hsub format, cipher/encoding wire strings, AES-GCM/ChaCha20 ciphertext (both the CPython `cryptography` path and the pure-Python on-device path), and binary framing. |
-| `test_integration.py` | A full **password handshake and encrypted message round-trip**. The hub side is the real reference protocol code, driven over an in-process mock WebSocket: handshake, encrypted `HELLO`, utterance/`speak`, and `PING`/`PONG`. |
-
-Because the conformance and integration tests use the genuine reference
-implementation as the other end of the wire, a green run guarantees the client
-speaks Protocol V1 exactly as `hivemind-core` expects, without a running hub.
-
-### Why the pure-Python crypto path is tested explicitly
-
-On a desktop the client uses `cryptography` for AES-GCM/ChaCha20. On a
-microcontroller there is no `cryptography`, so the **pure-Python** AEAD code
-runs instead. `test_conformance.py` forces that path and cross-checks it against
-the reference, so an on-device-only crypto regression (e.g. the AES-GCM J0
-derivation for the hub's 16-byte nonce) cannot hide behind the faster backend.
-
-## 2. Manual live-hub test
-
-This exercises the real WebSocket transport against a running `hivemind-core`.
-It is **not** in CI, because it needs a hub and the OVOS stack. Run it locally.
-
-### Set up a hub
+You need [uv](https://docs.astral.sh/uv/).
 
 ```bash
-pip install hivemind-core
-hivemind-core add-client --name "micropython-test"
-# note the Access Key and Password it prints
-hivemind-core listen           # serves ws://localhost:5678
+uv venv
+uv pip install --prerelease=allow -r test-requirements.txt
+PYTHONPATH=. .venv/bin/python -m pytest test
 ```
 
-### Connect with the client (CPython)
+The tests run on CPython and need no server and no device.
 
-The client API is **async**. Run this from a checkout with `hivemind/` on the
-path (`pip install websockets cryptography z85base91` for the fast path):
+| File | What it tests |
+| :--- | :--- |
+| `test_noise.py` | The version 3 handshake and messages against fixed values |
+| `test_noise_integration.py` | The client against the Noise code of `poorman_handshake`, which the server uses |
+| `test_core5_shake.py` | The answer of the client to the handshake parameters of hivemind-core 5 |
+| `test_crypto.py` | The ciphers, the encodings and the legacy key |
+| `test_conformance.py` | The same output as `hivemind-bus-client`, for the legacy session and the binary format |
+| `test_binary.py` | The binary message format |
+| `test_integration.py` | A legacy session with a simulated connection |
+| `test_examples.py` | The reply types that the text satellite example prints |
 
-```python
-import asyncio
-from hivemind.client import HiveMindClient
+`test/gen_noise_fixtures.py` prints the fixed values. `noise_fixtures.json` holds that output.
 
-async def main():
-    got = asyncio.Event()
-    client = HiveMindClient(
-        host="localhost", port=5678,
-        username="micropython-test",
-        access_key="<access_key>", password="<password>",
-        site_id="micropython-test",
-        reconnect_ms=0,
-    )
+CI also compiles each file of `hivemind/` and `examples/` with CPython. That check does not use
+MicroPython.
 
-    def on_bus(msg_type, data, context):
-        if msg_type == "speak":
-            print("hub says:", data.get("utterance"))
-            got.set()
+## Check with a real server
 
-    async def on_connected():
-        await client.send_utterance("hello")
+No test in this repository opens a network connection. After a change to `client.py`, run the
+program from [getting started](getting-started.md) against a hivemind-core and check that:
 
-    client.on_bus_message = on_bus
-    client.on_connected = on_connected
+1. An utterance arrives and its answer comes back.
+2. The second connection works with the same `noise_static_key`.
+3. The connection works with the stored `server_noise_key`, and fails with another one.
+4. A wrong access key and a wrong PSK are refused.
+5. Binary audio arrives. Plain hivemind-core logs `Ignoring received binary audio input` for
+   `BIN_RAW_AUDIO`, and `Ignoring received binary STT input` for `BIN_STT_TRANSCRIBE` and
+   `BIN_STT_HANDLE`.
 
-    task = asyncio.ensure_future(client.connect())
-    await asyncio.wait_for(got.wait(), timeout=30)
-    await client.disconnect()
-    task.cancel()
+[hivemind-test-harness](https://github.com/JarbasHiveMind/hivemind-test-harness) runs this client
+on CPython against the hivemind-core protocol code, in one process, over a local WebSocket. It does
+not use the WebSocket transport of a real server.
 
-asyncio.run(main())
-```
+## What no test covers
 
-A `speak` line means handshake, encryption, send and receive all worked against
-a real hub.
-
-### On-device (MicroPython) test
-
-A true on-device end-to-end run is **not CI-feasible** (it needs flashed
-hardware and a hub on the LAN), so it is a manual checklist:
-
-1. Flash MicroPython 1.20+ to the board (ESP32 / Pico W).
-2. `mpremote mip install github:JarbasHiveMind/hivemind-micropython-client`
-   (and `mpremote mip install github:org/z85base91` only if you need the
-   Z85/B91 encodings).
-3. Bring up Wi-Fi, then run `examples/text_satellite.py` with your hub address
-   and credentials.
-4. Expect the first connect to take about 10-30 s: pure-Python PBKDF2 (100k
-   iterations) is slow. Freeze a `_hivemind_crypto` C module into the firmware
-   for production to cut this to a few seconds.
-
-Watch the hub logs for the satellite's `HELLO` and the `recognizer_loop:utterance`
-it forwards.
-
-## Expected message flow
-
-```
-Client                          Hub (hivemind-core)
-  │ ── ws connect (auth hdr) ──→ │
-  │ ←─ HELLO (pubkey, node_id) ─ │
-  │ ←─ SHAKE (request, ciphers) ─│
-  │ ── SHAKE (hsub envelope) ──→ │   PBKDF2(password, salt=IV⊕IV, 100k) → key
-  │ ←─ SHAKE (cipher/encoding) ──│
-  │ ── HELLO (encrypted) ──────→ │   ready
-  │ ── bus: utterance (enc) ───→ │
-  │ ←─ bus: speak (enc) ───────  │
-  │ ←─ ping (enc) ──────────────│
-  │ ── pong (enc) ─────────────→ │
-```
+No test runs on MicroPython or on a device. The branches for `_MICROPYTHON` in the code have no
+test.
 
 ---
-[← Troubleshooting](troubleshooting.md) · [Home](../README.md)
+[← Troubleshooting](troubleshooting.md) · [Home](index.md)
