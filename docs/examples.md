@@ -89,8 +89,11 @@ them, and the session ends
 ([issue 31](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/31)). At 16 kHz,
 16-bit mono, that is about two seconds of sound.
 
-The server compresses the metadata of the audio message when that makes the message smaller,
-and always for a long sentence. This client cannot read compressed metadata, so it prints
+The metadata of the audio message contains the sentence. The server compresses the metadata when
+that makes the message smaller, or when the metadata is larger than 255 bytes. When the metadata is
+larger than 255 bytes also after compression, the server sends no audio.
+
+This client cannot read compressed metadata. For such a message in one frame, it prints
 `dropping malformed binary frame` and does not call `on_binary`. Ask for short sentences.
 
 ## Accept only your server
