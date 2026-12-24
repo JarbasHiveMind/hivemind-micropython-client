@@ -30,7 +30,7 @@ There is no `pyproject.toml`. The package is not on PyPI.
 ## Rules of this code
 
 - The Noise handshake is mandatory. The legacy handshake runs only when the program sets
-  `legacy_hub`. Never choose it from what the server advertises.
+  `legacy_hub`. Without `legacy_hub`, never start it, whatever the server advertises.
 - The PSK is made on a computer. Never add argon2id to the device code.
 - `noise_static_key` identifies the device, and `server_noise_key` identifies the server. Never
   replace or drop a key that the program passed.
