@@ -30,6 +30,7 @@ The tests run on CPython and need no server and no device.
 | `test_conformance.py` | The same output as `hivemind-bus-client`, for the legacy session and the binary format |
 | `test_binary.py` | The binary message format |
 | `test_integration.py` | A legacy session with a simulated connection |
+| `test_examples.py` | The reply types that the text satellite example prints |
 
 `test/gen_noise_fixtures.py` prints the fixed values. `noise_fixtures.json` holds that output.
 
