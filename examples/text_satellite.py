@@ -24,7 +24,7 @@ PASSWORD = "your_password"
 def on_bus_message(msg_type, data, context):
     """Handle incoming bus messages from the hub."""
     print(f"[BUS] {msg_type}: {data}")
-    if msg_type == "speak":
+    if msg_type in ("ovos.utterance.speak", "speak"):
         utterance = data.get("utterance", "")
         print(f"[SPEAK] {utterance}")
 
