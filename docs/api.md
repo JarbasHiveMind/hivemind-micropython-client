@@ -47,10 +47,11 @@ not set `legacy_hub` for hivemind-core 5.
 | `send_bus_message(msg_type, data=None, context=None)` | Sends a bus message. Without a context, the client adds the session and the site |
 | `send_binary(bin_type, data)` | Sends binary data |
 
-All methods are coroutines. Before the first session, and after `disconnect()` until a new session
-is ready, a send method raises an error. During a new attempt after a lost connection it can send
-with the old session and raise no error, and the server cannot read that message. Send only in the
-state `STATE_READY`.
+All methods are coroutines. Send only in the state `STATE_READY`. Before the first session, and
+after `disconnect()` until a new session is ready, a send method raises an error.
+
+During a new attempt after a lost connection, a send method can use the old session and raise no
+error. The server cannot read that message.
 
 ## Callbacks
 
