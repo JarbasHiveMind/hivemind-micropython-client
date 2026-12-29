@@ -13,7 +13,7 @@ source runs on CPython and is written for MicroPython.
 | `hivemind/crypto.py` | Ciphers, hashes, and the encodings of legacy sessions |
 | `hivemind/binary.py` | The binary message format |
 | `hivemind/version.py` | The version. `package.json` repeats it |
-| `package.json` | The file list for `mip`. Each file of `hivemind/` must be in it. `version.py` is not ([issue 26](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/26)) |
+| `package.json` | The file list for `mip`. Each file of `hivemind/` must be in it. `test/test_package.py` checks the list. |
 | `examples/` | Two programs |
 | `test/` | All tests. `docs/integration-testing.md` explains them |
 | `docs/` | The documentation. Start at `docs/index.md` |

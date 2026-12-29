@@ -3,7 +3,7 @@
 covers: errors of the client and the server log, their cause, known defects
 source: hivemind/client.py, package.json
 generated: no
-verify: for t in 'legacy_hub is not set' 'psk must be exactly 32 bytes'; do grep -q "$t" docs/troubleshooting.md && grep -q "$t" hivemind/client.py || exit 1; done && ! grep -q version.py package.json
+verify: for t in 'legacy_hub is not set' 'psk must be exactly 32 bytes'; do grep -q "$t" docs/troubleshooting.md && grep -q "$t" hivemind/client.py || exit 1; done && grep -q 'hivemind/version.py' package.json
 see: integration-testing.md
 -->
 
@@ -16,7 +16,7 @@ read the log of hivemind-core too.
 | :--- | :--- | :--- |
 | `legacy_hub is not set; refusing to fall back` | You passed no `psk`, or the server offers no version 3 handshake that the client has | Pass `psk`. If you passed it, update the server to hivemind-core 5 |
 | `psk must be exactly 32 bytes` | The PSK has the wrong length | Copy the 64 hexadecimal characters that `derive-psk` prints |
-| An import error that names `hivemind.version` | The package from `mip` has no `version.py` ([issue 26](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/26)) | Copy the whole `hivemind` folder. On a standard MicroPython build the import stops before this file: see [On a device](#on-a-device) |
+| An import error that names `hivemind.version` | The installed package is incomplete | Check that `hivemind/version.py` is present or copy the whole `hivemind` folder. For standard MicroPython builds, see [On a device](#on-a-device) |
 | `coroutine ... was never awaited` | A callback is an `async def` function ([issue 28](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/28)) | Use a normal function that starts a task |
 | `ConnectionRefusedError` | No server at this address and port | Check `host` and `port` |
 | The state goes from 3 to 0 | `psk` or `server_noise_key` is wrong. With a known server key, `noise_static_key` can be the cause too | Make the PSK again for this server. Always pass the same `noise_static_key` |
