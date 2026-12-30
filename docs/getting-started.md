@@ -27,10 +27,9 @@ uv pip install websockets
 
 On CPython, `websockets` is required. A version 3 session needs no other package.
 
-`mpremote mip install github:JarbasHiveMind/hivemind-micropython-client` copies the files to a
-device, but not `version.py`
-([issue 26](https://github.com/JarbasHiveMind/hivemind-micropython-client/issues/26)). The client
-does not run on a standard MicroPython build: see [On a device](troubleshooting.md#on-a-device).
+`mpremote mip install github:JarbasHiveMind/hivemind-micropython-client` copies the files listed
+in `package.json` to a device. The client does not run on a standard MicroPython build:
+see [On a device](troubleshooting.md#on-a-device).
 
 ## 2. Prepare the server
 
